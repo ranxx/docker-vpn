@@ -1,0 +1,78 @@
+# Unified Docker-VPN Stack
+# Supports both OpenVPN and V2Ray (Xray) proxy services
+
+services:
+  # ============================================================
+  # OpenVPN + SOCKS5 Proxy
+  # ============================================================
+  openvpn:
+    build:
+      context: ./openvpn
+      dockerfile: Dockerfile
+    image: docker-vpn/openvpn:latest
+    container_name: openvpn-socks5
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ./openvpn/client.ovpn:/etc/openvpn/client.ovpn:ro
+    ports:
+      - "${OPENVPN_SOCKS5_HOST_PORT:-10891}:${OPENVPN_SOCKS5_PORT:-1080}"
+    environment:
+      - SOCKS5_PORT=${OPENVPN_SOCKS5_PORT:-1080}
+      - OVPN_CONFIG=/etc/openvpn/client.ovpn
+    sysctls:
+      - net.ipv4.ip_forward=1
+    security_opt:
+      - no-new-privileges:true
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    healthcheck:
+      test: ["CMD", "sh", "-c", "ip link show tun0 > /dev/null 2>&1 && nc -z localhost ${OPENVPN_SOCKS5_PORT:-1080}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # ============================================================
+  # V2Ray (Xray) + SOCKS5/HTTP Proxy
+  # ============================================================
+  v2ray:
+    build:
+      context: ./v2ray
+      dockerfile: Dockerfile
+    image: docker-vpn/v2ray:latest
+    container_name: xray-socks5
+    restart: unless-stopped
+    volumes:
+      - xray-logs:/var/log/xray
+    ports:
+      - "${V2RAY_SOCKS5_HOST_PORT:-10808}:${V2RAY_SOCKS5_PORT:-10808}"
+      - "${V2RAY_HTTP_HOST_PORT:-10809}:${V2RAY_HTTP_PORT:-10809}"
+    environment:
+      # Proxy ports
+      - SOCKS5_PORT=${V2RAY_SOCKS5_PORT:-10808}
+      - HTTP_PORT=${V2RAY_HTTP_PORT:-10809}
+      # Subscription URLs (space-separated for multiple)
+      - SUB_URLS=${V2RAY_SUB_URLS:-}
+      # Node selection: 0-based index, or "all" for load-balancing
+      - SELECT_NODE=${V2RAY_SELECT_NODE:-0}
+      # Auto-update interval in seconds (0 = disable)
+      - SUB_UPDATE_INTERVAL=${V2RAY_SUB_UPDATE_INTERVAL:-3600}
+    security_opt:
+      - no-new-privileges:true
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    healthcheck:
+      test: ["CMD", "sh", "-c", "nc -z localhost ${V2RAY_SOCKS5_PORT:-10808}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  xray-logs:

@@ -1,0 +1,35 @@
+services:
+  openvpn-socks5:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: openvpn-socks5:latest
+    container_name: openvpn-socks5
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      # Mount your OpenVPN config file (rename your .ovpn to client.ovpn)
+      - ./client.ovpn:/etc/openvpn/client.ovpn:ro
+    ports:
+      # SOCKS5 proxy port - change left side to remap host port
+      - "${SOCKS5_HOST_PORT:-1080}:${SOCKS5_PORT:-1080}"
+    environment:
+      - SOCKS5_PORT=${SOCKS5_PORT:-1080}
+      - OVPN_CONFIG=/etc/openvpn/client.ovpn
+    sysctls:
+      - net.ipv4.ip_forward=1
+    # Required for TUN device on some systems
+    security_opt:
+      - no-new-privileges:true
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    healthcheck:
+      test: ["CMD", "sh", "-c", "ip link show tun0 > /dev/null 2>&1 && nc -z localhost $${SOCKS5_PORT:-1080}"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s

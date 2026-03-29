@@ -1,0 +1,22 @@
+# Environment
+.env
+*.ovpn
+
+# Docker
+.dockerignore
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Secrets
+*.key
+*.crt
+*.pem
